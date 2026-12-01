@@ -181,7 +181,7 @@ const STAFF = [{id:'s1', name:'Yahya'}, {id:'s2', name:'Zahid'}, {id:'s3', name:
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbzW9v6KTiVUNwTWA__rnO4oYzcCYIpgWS5tJ2FtE0e-KlZmG3wmA-N0qWoP_c9fFELN/exec';
 
 // Two step sequences, sharing the same first four steps. Everything downstream forks by channel.
-const PHYSICAL_STEPS = ['timestamp','channel','gender','context','consideration','group','refreshment','variant','price','outcome'];
+const PHYSICAL_STEPS = ['timestamp','channel','gender','context','consideration','group','refreshment','variant','market','price','outcome'];
 const ONLINE_STEPS   = ['timestamp','channel','gender','context','consideration','image','origin','price','outcome'];
 function activeSteps(){ return state.channel!=='physical' ? ONLINE_STEPS : PHYSICAL_STEPS; }
 
@@ -218,7 +218,7 @@ let state = {
   gender:null, competitorMentioned:false, referralMentioned:false, customerHistory:'',
   considerations:[], pendingItem:null, groupComposition:null, refreshment:null,
   variant:null, variantType:null, weightDirection:null,
-  imageHandling:null, designOrigin:null,
+  imageHandling:null, designOrigin:null, partingMood:null, moodTrigger:null, marketSourced:null, marketResult:null,
   price:null, pushbackReason:null, outcome:null,
   contactShared:null, contactName:'', contactPhone:'', onlineLocation:null,
   logCards:[], logDetail:null, logEditName:'', logEditPhone:'', logEditHistory:null, logEditOutcome:''
@@ -238,7 +238,7 @@ function freshCardState(){
     gender:null, competitorMentioned:false, referralMentioned:false, customerHistory:'',
     considerations:[], pendingItem:null, groupComposition:null, refreshment:null,
     variant:null, variantType:null, weightDirection:null,
-    imageHandling:null, designOrigin:null,
+    imageHandling:null, designOrigin:null, partingMood:null, moodTrigger:null, marketSourced:null, marketResult:null,
     price:null, pushbackReason:null, outcome:null,
     contactShared:null, contactName:'', contactPhone:'', onlineLocation:null
   };
@@ -338,6 +338,9 @@ async function render(){
     if(state.subScreen==='considerationWeight'){ setTopbar('dots', steps.indexOf('consideration')+1); renderConsiderationWeight(app); return; }
     if(state.subScreen==='variantType'){ setTopbar('dots', steps.indexOf('variant')+1); renderVariantType(app); return; }
     if(state.subScreen==='weightDirection'){ setTopbar('dots', steps.indexOf('variant')+1); renderWeightDirection(app); return; }
+    if(state.subScreen==='marketResult'){ setTopbar('dots', steps.indexOf('market')+1); renderMarketResult(app); return; }
+    if(state.subScreen==='partingMood'){ setTopbar('dots', steps.indexOf('outcome')+1); renderPartingMood(app); return; }
+    if(state.subScreen==='moodTrigger'){ setTopbar('dots', steps.indexOf('outcome')+1); renderMoodTrigger(app); return; }
     if(state.subScreen==='pushbackReason'){ setTopbar('dots', steps.indexOf('price')+1); renderPushbackReason(app); return; }
     if(state.subScreen==='contact'){ setTopbar('dots', steps.indexOf('outcome')+1); renderContact(app); return; }
     if(state.subScreen==='contactDirect'){ setTopbar('dots', steps.indexOf('outcome')+1); renderContactDirect(app); return; }
@@ -352,6 +355,7 @@ async function render(){
     if(name==='group') renderStepGroup(app);
     if(name==='refreshment') renderStepRefreshment(app);
     if(name==='variant') renderStepVariant(app);
+    if(name==='market') renderStepMarket(app);
     if(name==='image') renderStepImage(app);
     if(name==='origin') renderStepOrigin(app);
     if(name==='price') renderStepPrice(app);
@@ -541,7 +545,7 @@ function renderStep1(app){
   if(state.pickerLevel==='top'){
     app.innerHTML = `
       <h1 class="title">What did they<br>seriously consider?</h1>
-      <p class="sub">Up to 3 — quick glances don't count.</p>
+      <p class="sub">Everything they seriously considered — quick glances don't count.</p>
       ${state.considerations.length? `<div class="chip-row">${chips}</div>`:''}
       <div class="tile-grid">
         ${CATEGORY_TREE.map(c=>`
@@ -550,7 +554,7 @@ function renderStep1(app){
           </div>`).join('')}
       </div>
       <button class="cta" ${state.considerations.length===0?'disabled':''} onclick="nextStep()">
-        Next — ${state.considerations.length}/3 selected
+        Next — ${state.considerations.length} selected
       </button>`;
   } else {
     const parent = CATEGORY_TREE.find(c=>c.id===state.activeParent);
@@ -565,12 +569,6 @@ function renderStep1(app){
 }
 function openCategory(id){ state.activeParent=id; state.pickerLevel='sub'; render(); }
 function addConsideration(parentLabel, subLabel, subId){
-  if(state.considerations.length>=3){
-    const app=document.getElementById('app');
-    app.style.transition='transform .08s'; app.style.transform='translateX(-6px)';
-    setTimeout(()=>{app.style.transform='translateX(6px)'; setTimeout(()=>{app.style.transform='translateX(0)';},80);},80);
-    return;
-  }
   if(WEIGHT_BANDS[subId]){
     state.pendingItem = {label:subLabel, parent:parentLabel, categoryId:subId};
     state.subScreen = 'considerationWeight';
@@ -688,6 +686,81 @@ function selectWeightDirection(v){
   render();
 }
 
+/* ---- market sourcing (physical only) — pieces borrowed from wholesalers in the bazaar ---- */
+function renderStepMarket(app){
+  const opts = [
+    {v:'no', label:'No', hint:'Only our own stock was shown'},
+    {v:'yes', label:'Yes \u2014 asked the market', hint:'A piece was requested from a fellow wholesaler for this customer'}
+  ];
+  app.innerHTML = `
+    <h1 class="title">Did we source<br>from the market?</h1>
+    <p class="sub">Pieces borrowed from wholesalers to show this customer \u2014 one tap.</p>
+    ${opts.map(o=>`<div class="option-card ${state.marketSourced===o.v?'selected':''}" onclick="selectMarket('${o.v}')">
+      <div class="opt-label">${o.label}</div><div class="opt-hint">${o.hint}</div></div>`).join('')}
+    <div class="footer-note">Selecting an option moves to the next step</div>`;
+}
+function selectMarket(v){
+  state.marketSourced=v;
+  if(v==='yes'){ state.subScreen='marketResult'; render(); }
+  else { state.marketResult=null; setTimeout(nextStep, 180); renderStepMarket(document.getElementById('app')); }
+}
+function renderMarketResult(app){
+  const opts = [
+    {v:'sold', label:'Shown and sold', hint:''},
+    {v:'shown_not_liked', label:'Shown, not liked', hint:'Customer saw it but didn\u2019t choose it'},
+    {v:'not_obtained', label:'Couldn\u2019t get it', hint:'The market piece never arrived or wasn\u2019t available'}
+  ];
+  app.innerHTML = `
+    <h1 class="title">What happened with<br>the market piece?</h1>
+    <p class="sub">One tap.</p>
+    ${opts.map(o=>`<div class="option-card ${state.marketResult===o.v?'selected':''}" onclick="selectMarketResult('${o.v}')">
+      <div class="opt-label">${o.label}</div>${o.hint?`<div class="opt-hint">${o.hint}</div>`:''}</div>`).join('')}`;
+}
+function selectMarketResult(v){ state.marketResult=v; state.subScreen=null; setTimeout(nextStep, 150); render(); }
+
+/* ---- parting mood (physical only) — staff's own read, anchored to what the customer visibly did ---- */
+const MOOD_OPTIONS = [
+  {v:'happy', label:'Left clearly happy', hint:'Praised us or thanked us unprompted', color:'var(--patina)'},
+  {v:'neutral', label:'Left neutral', hint:'Polite, nothing notable either way', color:'var(--neutral)'},
+  {v:'displeased', label:'Left displeased', hint:'Visibly annoyed or unhappy', color:'var(--oxblood)'},
+  {v:'abrupt', label:'Left abruptly', hint:'Cut the visit short without explanation', color:'var(--oxblood)'},
+  {v:'no_read', label:'No read', hint:'Couldn\u2019t tell', color:'var(--line-strong)'}
+];
+const MOOD_TRIGGER_OPTIONS = [
+  {v:'price_comment', label:'Price comment'},
+  {v:'wait', label:'Waiting too long'},
+  {v:'something_said', label:'Something said or done'},
+  {v:'product_unavailable', label:'Product not available'},
+  {v:'family_disagreement', label:'Disagreement in the group'},
+  {v:'other', label:'Other / unclear'}
+];
+function renderPartingMood(app){
+  app.innerHTML = `
+    <h1 class="title">How did they<br>leave?</h1>
+    <p class="sub">Your own read of their mood at parting \u2014 one tap.</p>
+    ${MOOD_OPTIONS.map(o=>`<div class="option-card outcome-card ${state.partingMood===o.v?'selected':''}" onclick="selectPartingMood('${o.v}')">
+      <span class="outcome-dot" style="background:${o.color}"></span>
+      <div><div class="opt-label">${o.label}</div><div class="opt-hint">${o.hint}</div></div></div>`).join('')}`;
+}
+function selectPartingMood(v){
+  state.partingMood=v;
+  if(v==='displeased' || v==='abrupt'){ state.subScreen='moodTrigger'; }
+  else { state.moodTrigger=null; routeAfterMood(); return; }
+  render();
+}
+function renderMoodTrigger(app){
+  app.innerHTML = `
+    <h1 class="title">What likely<br>caused it?</h1>
+    <p class="sub">Your best read \u2014 one tap.</p>
+    ${MOOD_TRIGGER_OPTIONS.map(o=>`<div class="option-card ${state.moodTrigger===o.v?'selected':''}" onclick="selectMoodTrigger('${o.v}')">
+      <div class="opt-label">${o.label}</div></div>`).join('')}`;
+}
+function selectMoodTrigger(v){ state.moodTrigger=v; routeAfterMood(); }
+function routeAfterMood(){
+  state.subScreen = state.outcome==='left' ? 'contact' : 'contactDirect';
+  render();
+}
+
 /* ---- image handling, online only ---- */
 function renderStepImage(app){
   const opts = [
@@ -775,8 +848,7 @@ function renderStepOutcome(app){
 function handleOutcome(v){
   state.outcome = v;
   if(state.channel!=='physical'){ state.subScreen='onlineDetails'; render(); return; }
-  if(v==='left'){ state.subScreen='contact'; render(); }
-  else { state.subScreen='contactDirect'; render(); }
+  state.subScreen='partingMood'; render();
 }
 function renderOnlineDetails(app){
   app.innerHTML = `
@@ -854,6 +926,13 @@ function buildPayload(){
     weightDirection: state.weightDirection,
     imageHandling: state.imageHandling,
     designOrigin: state.designOrigin,
+    partingMood: state.partingMood,
+    moodTrigger: state.moodTrigger,
+    marketSourced: state.marketSourced,
+    marketResult: state.marketResult,
+    // Items beyond the first three have no dedicated sheet column; sent as extra fields.
+    considerationCount: state.considerations.length,
+    considerationsExtra: state.considerations.slice(3).map(c=>c.label+(c.weightBand?' ('+c.weightBand+')':'')).join('; '),
     price: state.price,
     pushbackReason: state.pushbackReason,
     outcome: state.outcome,
