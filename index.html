@@ -180,6 +180,23 @@ const STAFF = [{id:'s1', name:'Yahya'}, {id:'s2', name:'Zahid'}, {id:'s3', name:
 // EDIT ME: paste your Google Apps Script Web App URL here after deploying nafees-apps-script-backend.gs
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbzW9v6KTiVUNwTWA__rnO4oYzcCYIpgWS5tJ2FtE0e-KlZmG3wmA-N0qWoP_c9fFELN/exec';
 
+/* Nafees lock (Dec 2026): this device needs the shop password once. */
+function cardKey(){ try{ return localStorage.getItem('nafees_card_key') || ''; }catch(e){ return ''; } }
+function cardPost(body, key){ return fetch(BACKEND_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(Object.assign({}, body, {key: key === undefined ? cardKey() : key}))}); }
+function cardAsk(){
+  if(document.getElementById('cardLock')) return;
+  const d=document.createElement('div'); d.id='cardLock';
+  d.style.cssText='position:fixed;inset:0;z-index:9999;background:#faf7f2;color:#1c1a17;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML='<form style="width:100%;max-width:320px"><h1 style="font:500 26px Georgia,serif;text-align:center;margin:0 0 4px">Nafees Jewellers</h1><p style="text-align:center;color:#6b6459;margin:0 0 18px">Closing Card</p><label for="cardPw" style="font-size:14px">Shop Password</label><input id="cardPw" type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:13px;font-size:17px;border:1px solid #b9b0a0;border-radius:8px;margin-top:4px;background:#fff;color:#1c1a17"><button style="width:100%;margin-top:16px;padding:15px;font-size:18px;border:0;border-radius:8px;background:#1c1a17;color:#fff">Open</button><div id="cardErr" aria-live="polite" style="color:#a32d2d;text-align:center;margin-top:10px;font-size:14px;min-height:20px"></div></form>';
+  document.body.appendChild(d);
+  d.querySelector('form').onsubmit=async function(ev){ ev.preventDefault(); const b=d.querySelector('button'), m=d.querySelector('#cardErr'), k=d.querySelector('#cardPw').value; b.disabled=true; m.textContent='';
+    try{ const r=await (await cardPost({action:'check'}, k)).json(); if(r.status==='ok'){ localStorage.setItem('nafees_card_key', k); d.remove(); return; } m.textContent='Password Is Not Correct.'; }
+    catch(e){ m.textContent='No Internet Connection. Please Try Again.'; }
+    b.disabled=false; };
+}
+(async function(){ if(!cardKey()){ cardAsk(); return; }
+  try{ const r=await (await cardPost({action:'check'})).json(); if(r.status==='locked'){ localStorage.removeItem('nafees_card_key'); cardAsk(); } }catch(e){} })();
+
 // Two step sequences, sharing the same first four steps. Everything downstream forks by channel.
 const PHYSICAL_STEPS = ['timestamp','channel','gender','context','consideration','group','refreshment','variant','market','price','outcome'];
 const ONLINE_STEPS   = ['timestamp','channel','gender','context','consideration','image','origin','price','outcome'];
@@ -442,7 +459,7 @@ async function openLog(){
   state.screen='log'; state.logCards=null; render();
   if(!BACKEND_URL || BACKEND_URL.indexOf('PASTE_YOUR')===0){ state.logCards=[]; render(); return; }
   try{
-    const res = await fetch(BACKEND_URL);
+    const res = await cardPost({action:'list'});
     const data = await res.json();
     state.logCards = data.cards || [];
   }catch(e){ state.logCards = []; }
@@ -956,7 +973,7 @@ async function sendToBackend(payload){
       mode:'no-cors', // Apps Script responds via a redirect Chrome/Safari won't expose to JS anyway —
                        // 'no-cors' stops that redirect handling from throwing even when the write succeeds.
       headers:{'Content-Type':'text/plain;charset=utf-8'}, // avoids a CORS preflight against Apps Script
-      body: JSON.stringify(payload)
+      body: JSON.stringify(Object.assign({}, payload, {key: cardKey()}))
     });
     return true;
   }catch(e){
@@ -978,7 +995,7 @@ async function testBackendConnection(){
     await fetch(BACKEND_URL, {
       method:'POST', mode:'no-cors',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({action:'start', visitId:'test_post_'+Date.now(), employee:'Connection Test (POST)'})
+      body: JSON.stringify({action:'start', visitId:'test_post_'+Date.now(), employee:'Connection Test (POST)', key: cardKey()})
     });
     postOk = true;
   }catch(e){ postErr = e.message; }
