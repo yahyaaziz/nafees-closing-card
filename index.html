@@ -146,33 +146,12 @@ const CATEGORY_TREE = [
   ]}
 ];
 
-// Weight bands per category, taken directly from the BI dashboard's own Light/Medium/Heavy
-// tercile analysis (Section 4) — not an invented scale. Categories absent here (Heavy Bridal
-// Set, Nose Pin, Palladium Ring) had no sales this period to derive bands from, so the weight
-// question is skipped entirely for them rather than guessed at.
-const WEIGHT_BANDS = {
-  ring: [{v:'light', label:'Light', range:'1.2–3.2g'}, {v:'medium', label:'Medium', range:'3.2–4.7g'}, {v:'heavy', label:'Heavy', range:'4.8–10.4g'}],
-  male_ring: [{v:'light', label:'Light', range:'3.0–3.7g'}, {v:'medium', label:'Medium', range:'3.8–5.0g'}, {v:'heavy', label:'Heavy', range:'5.7–9.0g'}],
-  kids_ring: [{v:'light', label:'Light', range:'0.4–0.6g'}, {v:'medium', label:'Medium', range:'0.7–0.8g'}, {v:'heavy', label:'Heavy', range:'0.9–1.1g'}],
-  diamond_ring: [{v:'light', label:'Light', range:'3.4–4.6g'}, {v:'medium', label:'Medium', range:'4.6–6.5g'}, {v:'heavy', label:'Heavy', range:'8.0–8.6g'}],
-  tops: [{v:'light', label:'Light', range:'2.6–4.7g'}, {v:'medium', label:'Medium', range:'5.6–5.8g'}, {v:'heavy', label:'Heavy', range:'10.1g'}],
-  stud_tops: [{v:'light', label:'Light', range:'0.6–0.9g'}, {v:'medium', label:'Medium', range:'0.9g'}, {v:'heavy', label:'Heavy', range:'1.1–1.3g'}],
-  d_baali: [{v:'light', label:'Light', range:'2.9–3.6g'}, {v:'medium', label:'Medium', range:'3.7–4.1g'}, {v:'heavy', label:'Heavy', range:'4.1–4.7g'}],
-  baalian: [{v:'light', label:'Light', range:'2.4–3.6g'}, {v:'medium', label:'Medium/Heavy', range:'3.9–13.2g'}],
-  kaanta: [{v:'light', label:'Light', range:'3.7–3.8g'}, {v:'medium', label:'Medium/Heavy', range:'4.8–5.2g'}],
-  chain: [{v:'light', label:'Light', range:'2.7–4.3g'}, {v:'medium', label:'Medium', range:'4.3–5.7g'}, {v:'heavy', label:'Heavy', range:'7.3–11.5g'}],
-  locket: [{v:'light', label:'Light', range:'2.1g'}, {v:'medium', label:'Medium', range:'2.3g'}, {v:'heavy', label:'Heavy', range:'4.2g'}],
-  locket_set: [{v:'light', label:'Light', range:'9.7–9.8g'}, {v:'medium', label:'Medium', range:'10.6–12.7g'}, {v:'heavy', label:'Heavy', range:'16.6–52.6g'}],
-  maala_set: [{v:'light', label:'Light', range:'10.4–12.3g'}, {v:'medium', label:'Medium', range:'12.9–15.1g'}, {v:'heavy', label:'Heavy', range:'15.2g'}],
-  big_box_set: [{v:'light', label:'Light', range:'39.6–44.0g'}, {v:'medium', label:'Medium', range:'47.0–54.0g'}, {v:'heavy', label:'Heavy', range:'61.8g'}],
-  small_gani_set: [{v:'light', label:'Light', range:'23.1–24.6g'}, {v:'medium', label:'Medium/Heavy', range:'29.1–33.2g'}],
-  stone_panni_set: [{v:'light', label:'Light', range:'17.6–19.4g'}, {v:'medium', label:'Medium', range:'19.9–31.9g'}, {v:'heavy', label:'Heavy', range:'32.0–39.2g'}],
-  m_stone_panni_set: [{v:'light', label:'Light', range:'35.8g'}, {v:'medium', label:'Medium', range:'38.0g'}, {v:'heavy', label:'Heavy', range:'38.3g'}],
-  gold_panni_set: [{v:'light', label:'Light', range:'14.2–24.0g'}, {v:'medium', label:'Medium', range:'28.1–32.1g'}, {v:'heavy', label:'Heavy', range:'38.6g'}],
-  bangles: [{v:'light', label:'Light', range:'23.7–34.8g'}, {v:'medium', label:'Medium', range:'48.8–60.8g'}, {v:'heavy', label:'Heavy', range:'64.9–85.2g'}],
-  gold_kara: [{v:'light', label:'Light', range:'17.2–31.3g'}, {v:'medium', label:'Medium', range:'31.8–40.8g'}, {v:'heavy', label:'Heavy', range:'43.3–44.4g'}],
-  bracelet: [{v:'light', label:'Light', range:'6.4g'}, {v:'medium', label:'Medium', range:'11.7–14.8g'}, {v:'heavy', label:'Heavy', range:'19.9–35.1g'}]
-};
+// Weight bands per category, from Nafees's own stock (30 Dec 2026). First number: light is below it. Second: heavy starts at it.
+// There is no gap between bands, so every weight belongs to exactly one.
+const BAND_CUT = {ring: [3, 4.5], male_ring: [3.5, 7], kids_ring: [0.7, 0.9], diamond_ring: [4.5, 6], tops: [5, 7], stud_tops: [0.8, 1], d_baali: [3.5, 4], baalian: [3.5, 4.5], kaanta: [4.5, 8], chain: [4.5, 6], locket: [2, 3], locket_set: [10, 13], maala_set: [12, 15], big_box_set: [50, 60], small_gani_set: [17, 29], stone_panni_set: [20, 28], m_stone_panni_set: [39, 42], gold_panni_set: [25, 32], heavy_bridal_set: [105, 115], bangles: [60, 75], gold_kara: [35, 43], bracelet: [4, 8.5]};
+const WEIGHT_BANDS = Object.fromEntries(Object.entries(BAND_CUT).map(([k,[a,b]])=>[k,[
+  {v:'light', label:'Light', range:`Below ${a} g`}, {v:'medium', label:'Medium', range:`${a} g to Below ${b} g`}, {v:'heavy', label:'Heavy', range:`${b} g and Above`}]]));
+function bandFor(id, g){ const c = BAND_CUT[id]; return !c || !(g>0) ? null : g < c[0] ? 'Light' : g < c[1] ? 'Medium' : 'Heavy'; }
 
 // EDIT ME: replace with your real staff names before deployment.
 const STAFF = [{id:'s1', name:'Yahya'}, {id:'s2', name:'Zahid'}, {id:'s3', name:'Sana'}, {id:'s4', name:'Hina'}];
@@ -190,7 +169,7 @@ function cardAsk(){
   d.innerHTML='<form style="width:100%;max-width:320px"><h1 style="font:500 26px Georgia,serif;text-align:center;margin:0 0 4px">Nafees Jewellers</h1><p style="text-align:center;color:#6b6459;margin:0 0 18px">Closing Card</p><label for="cardPw" style="font-size:14px">Password</label><input id="cardPw" type="password" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:13px;font-size:17px;border:1px solid #b9b0a0;border-radius:8px;margin-top:4px;background:#fff;color:#1c1a17"><button style="width:100%;margin-top:16px;padding:15px;font-size:18px;border:0;border-radius:8px;background:#1c1a17;color:#fff">Open</button><div id="cardErr" aria-live="polite" style="color:#a32d2d;text-align:center;margin-top:10px;font-size:14px;min-height:20px"></div></form>';
   document.body.appendChild(d);
   d.querySelector('form').onsubmit=async function(ev){ ev.preventDefault(); const b=d.querySelector('button'), m=d.querySelector('#cardErr'), k=d.querySelector('#cardPw').value; b.disabled=true; m.textContent='';
-    try{ const r=await (await cardPost({action:'check'}, k)).json(); if(r.status==='ok'){ localStorage.setItem('nafees_card_key', k); d.remove(); return; } m.textContent='Password Is Not Correct.'; }
+    try{ const r=await (await cardPost({action:'check'}, k)).json(); if(r.status==='ok'){ localStorage.setItem('nafees_card_key', k); d.remove(); flushQueue(); return; } m.textContent='Password Is Not Correct.'; }
     catch(e){ m.textContent='No Internet Connection. Please Try Again.'; }
     b.disabled=false; };
 }
@@ -265,8 +244,10 @@ function newVisitId(){
   return 'v' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
 }
 
-async function getCount(){ try{ const r = await window.storage.get('cards_today', false); return r?parseInt(r.value,10):0; }catch(e){ return 0; } }
-async function bumpCount(){ try{ const c = await getCount(); await window.storage.set('cards_today', String(c+1), false); return c+1; }catch(e){ return 0; } }
+// Saved in the phone's own browser storage (31 Dec 2026). The old window.storage does not exist in Chrome or Safari, so nothing was kept.
+function countKey(){ return 'nafees_cards_' + toLocalDatetimeInput(new Date()).slice(0,10); }
+async function getCount(){ try{ return parseInt(localStorage.getItem(countKey()) || '0', 10) || 0; }catch(e){ return 0; } }
+async function bumpCount(){ try{ const c = await getCount(); localStorage.setItem(countKey(), String(c+1)); return c+1; }catch(e){ return 0; } }
 
 function icon(name){
   const icons = {
@@ -433,26 +414,54 @@ async function render(){
     app.innerHTML = `
       <div class="confirm-wrap">
         <div class="stamp"><div class="stamp-mark">&#10003;</div><div class="stamp-code">${code}</div></div>
-        <div class="confirm-title">Closing Card recorded</div>
-        <div class="confirm-sub">Back to the counter — thank you.</div>
+        <div class="confirm-title">${state.saved===false ? 'Kept Safe on This Phone' : 'Closing Card recorded'}</div>
+        <div class="confirm-sub">${state.saved===false ? 'No answer from the internet. It will be sent by itself.' : 'Back to the counter — thank you.'}</div>
         ${(!BACKEND_URL || BACKEND_URL.indexOf('PASTE_YOUR')===0) ? '<div class="confirm-sub" style="margin-top:14px; opacity:.7;">Local-only mode — backend not yet connected</div>' : ''}
       </div>`;
     setTimeout(()=>{
       state.screen='home'; state.stepIndex=0; state.visitId=null; state.pickerLevel='top'; state.activeParent=null; state.subScreen=null;
       Object.assign(state, freshCardState());
       render();
-    }, 1900);
+    }, state.saved===false ? 4200 : 1900);
   }
 }
 
-function selectStaff(id,name){ state.employee = name; state.screen='home'; render(); }
-function startCard(){
-  state.screen='card'; state.stepIndex=0; state.visitId=newVisitId(); state.pickerLevel='top'; state.activeParent=null; state.subScreen=null;
+function selectStaff(id,name){ state.employee = name; if(fromCounter){ startFromCounter(); return; } state.screen='home'; render(); }
+
+/* ---- Visit handed over from Nafees Counter (31 Dec 2026): customer and pieces arrive filled in; every question stays editable ---- */
+let fromCounter = null;
+function readCounter(){
+  const m = location.hash.match(/^#counter=([A-Za-z0-9_-]+)/); if(!m) return;
+  history.replaceState(null, '', location.pathname);
+  try{ const p = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))); if(p && p.v===1) fromCounter = p; }catch(e){ alert('Could not read the visit from Nafees Counter. Please fill the card by hand.'); }
+}
+const catKey = s => String(s||'').toLowerCase().replace(/kada/g,'kara').replace(/gents/g,'male').replace(/[^a-z]/g,'').replace(/(sets?|s)$/,'');
+function counterItem(p){
+  for(const g of CATEGORY_TREE){ const s = g.subs.find(s=>catKey(s.label)===catKey(p.cat)); if(s) return {label:s.label, parent:g.label, weightBand:bandFor(s.id, +p.w)}; }
+  return {label:String(p.cat||'Other').slice(0,40), parent:'Other', weightBand:null};
+}
+function startFromCounter(){
+  const p = fromCounter; fromCounter = null;
+  startCard(true);
+  state.visitId = newVisitId() + (p.no ? '_n' + String(p.no).replace(/\D/g,'') : '');
+  const at = new Date(p.at || Date.now()); if(!isNaN(at)) state.visitTimestamp = toLocalDatetimeInput(at);
+  state.channel = 'physical';
+  state.contactName = String(p.n||'').slice(0,80); state.contactPhone = String(p.ph||'').slice(0,30);
+  if(state.contactName || state.contactPhone) state.contactShared = true;
+  state.considerations = (p.pieces||[]).slice(0,60).map(counterItem);
+  state.counterInfo = {no:p.no||'', hint:p.out||''};
+  sendToBackend({action:'start', visitId: state.visitId, employee: state.employee, clientTimestamp: new Date().toISOString()});
+  state.stepIndex = activeSteps().indexOf('gender');
+  render();
+}
+readCounter();
+function startCard(quiet){
+  state.counterInfo=null; state.screen='card'; state.stepIndex=0; state.visitId=newVisitId(); state.pickerLevel='top'; state.activeParent=null; state.subScreen=null;
   Object.assign(state, freshCardState());
   render();
   // fires the instant a card is opened — this is what guarantees a visit is counted
   // even if the card is abandoned partway through.
-  sendToBackend({action:'start', visitId: state.visitId, employee: state.employee, clientTimestamp: new Date().toISOString()});
+  if(!quiet) sendToBackend({action:'start', visitId: state.visitId, employee: state.employee, clientTimestamp: new Date().toISOString()});
 }
 
 async function openLog(){
@@ -563,6 +572,7 @@ function renderStep1(app){
     app.innerHTML = `
       <h1 class="title">What did they<br>seriously consider?</h1>
       <p class="sub">Everything they seriously considered — quick glances don't count.</p>
+      ${state.counterInfo ? `<p class="sub" style="background:#eef5ff;border-radius:10px;padding:10px 12px;color:#1c1a17"><b>From Counter${state.counterInfo.no?' · Visit No. '+state.counterInfo.no:''}</b><br>Tap ✕ on What They Only Glanced At.</p>` : ''}
       ${state.considerations.length? `<div class="chip-row">${chips}</div>`:''}
       <div class="tile-grid">
         ${CATEGORY_TREE.map(c=>`
@@ -858,7 +868,7 @@ function renderStepOutcome(app){
   app.innerHTML = `
     <h1 class="title">How did it end?</h1>
     <p class="sub">One tap.</p>
-    ${opts.map(o=>`<div class="option-card outcome-card" onclick="handleOutcome('${o.v}')">
+    ${opts.map(o=>`<div class="option-card outcome-card" style="${state.counterInfo && state.counterInfo.hint===o.v ? 'box-shadow:0 0 0 3px #2f7d4f' : ''}" onclick="handleOutcome('${o.v}')">
       <span class="outcome-dot" style="background:${o.color}"></span>
       <div><div class="opt-label">${o.label}</div><div class="opt-hint">${o.hint}</div></div></div>`).join('')}`;
 }
@@ -962,20 +972,23 @@ function buildPayload(){
   };
 }
 
-async function getQueue(){ try{ const r = await window.storage.get('pending_queue', false); return r ? JSON.parse(r.value) : []; }catch(e){ return []; } }
-async function setQueue(q){ try{ await window.storage.set('pending_queue', JSON.stringify(q), false); }catch(e){ /* best effort */ } }
+/* A card is first kept on this phone, then sent, and removed only after the sheet answers (31 Dec 2026). */
+async function getQueue(){ try{ const q = JSON.parse(localStorage.getItem('nafees_card_queue') || '[]'); return Array.isArray(q) ? q : []; }catch(e){ return []; } }
+async function setQueue(q){ try{ localStorage.setItem('nafees_card_queue', JSON.stringify(q)); return true; }catch(e){ return false; } }
 
-async function sendToBackend(payload){
+async function sendToBackend(payload, retried){
   if(!BACKEND_URL || BACKEND_URL.indexOf('PASTE_YOUR')===0){ return false; } // not configured yet — local-only mode
   try{
-    await fetch(BACKEND_URL, {
-      method:'POST',
-      mode:'no-cors', // Apps Script responds via a redirect Chrome/Safari won't expose to JS anyway —
-                       // 'no-cors' stops that redirect handling from throwing even when the write succeeds.
-      headers:{'Content-Type':'text/plain;charset=utf-8'}, // avoids a CORS preflight against Apps Script
-      body: JSON.stringify(Object.assign({}, payload, {key: cardKey()}))
-    });
-    return true;
+    const r = await cardPost(payload);
+    if(!r.ok) return false;
+    let j = null; try{ j = await r.json(); }catch(e){}
+    if(!j) return false;
+    if(j.status==='locked'){ cardAsk(); return false; }
+    if(payload.action==='complete' && !retried && /not found/i.test(String(j.message||''))){ // the "start" message was lost offline too
+      await cardPost({action:'start', visitId: payload.visitId, employee: payload.employee, clientTimestamp: payload.clientTimestamp});
+      return sendToBackend(payload, true);
+    }
+    return !/error|fail/i.test(String(j.status||'')) && !j.error;
   }catch(e){
     console.error('Closing Card backend error:', e);
     return false;
@@ -1014,35 +1027,32 @@ async function testBackendConnection(){
   );
 }
 
-async function flushQueue(){
+let flushing = null;
+function flushQueue(){ if(!flushing) flushing = flushNow().finally(()=>{ flushing = null; }); return flushing; }
+async function flushNow(){
   if(!BACKEND_URL || BACKEND_URL.indexOf('PASTE_YOUR')===0) return;
-  let queue = await getQueue();
-  if(queue.length===0) return;
-  const remaining = [];
-  for(const item of queue){
+  for(const item of await getQueue()){
     const ok = await sendToBackend(item);
-    if(!ok) remaining.push(item);
+    if(!ok) break; // no internet or locked: everything stays on this phone and is tried again
+    await setQueue((await getQueue()).filter(q=>q.visitId!==item.visitId)); // cards added meanwhile are kept
   }
-  await setQueue(remaining);
 }
 
 async function finishCard(){
   state.subScreen=null;
   const payload = buildPayload();
   await bumpCount();
-
-  // try to flush any earlier failed submissions first, then send this one
-  await flushQueue();
-  const ok = await sendToBackend(payload);
-  if(!ok && BACKEND_URL && BACKEND_URL.indexOf('PASTE_YOUR')!==0){
-    const queue = await getQueue();
-    queue.push(payload);
-    await setQueue(queue);
-  }
-
+  const kept = await setQueue((await getQueue()).filter(q=>q.visitId!==payload.visitId).concat(payload));
+  if(kept){
+    if(flushing) await flushing;
+    await flushQueue();
+    state.saved = !(await getQueue()).some(q=>q.visitId===payload.visitId);
+  }else state.saved = await sendToBackend(payload);
   state.screen='confirm';
   render();
 }
+window.addEventListener('online', flushQueue);
+setInterval(()=>{ if(!document.hidden) getQueue().then(q=>{ if(q.length) flushQueue(); }); }, 60000);
 
 // attempt to flush any queued cards from a previous offline moment as soon as the app opens
 flushQueue();
